@@ -128,7 +128,54 @@ public class NaturalSortOrderTest {
 	/// - `compare(a, b) == 0` implies `sgn(compare(a, c)) == sgn(compare(b, c))`
 	@Test
 	public void testContractExhaustive() {
-		var strings = allStrings("aB012- ", 3);
+		checkContract(allStrings("aB012- ", 3));
+	}
+
+	/// Checks the comparator contract like [#testContractExhaustive()], but
+	/// with letters that have diacritics and are thus first compared by their
+	/// base letter and then by their character code.
+	@Test
+	public void testContractExhaustiveWithDiacritics() {
+		checkContract(allStrings("aäÄzß0-", 3));
+	}
+
+	/// Letters with diacritics are sorted like their base letters and not
+	/// after `z`.
+	@Test
+	public void testDiacritics() {
+		assertTrue(compare("Äpfel", "Zink") < 0);   // Äpfel < Zink
+		assertTrue(compare("ä", "b") < 0);          // ä < b
+		assertTrue(compare("Bär", "Bus") < 0);      // Bär < Bus
+		assertTrue(compare("Über", "Uhr") < 0);     // Über < Uhr
+		assertTrue(compare("Öl", "Olive") < 0);     // Öl < Olive
+		assertTrue(compare("Éclair", "Ecke") > 0);  // Éclair > Ecke
+		assertTrue(compare("Straße", "Strasse") < 0); // ß like s
+		assertTrue(compare("Straẞe", "Strasse") < 0); // capital sharp s
+		assertTrue(compare("Æther", "Aus") < 0);    // Æ like a
+		assertTrue(compare("Łódź", "Lyon") < 0); // Łódź < Lyon
+		assertTrue(compare("Müll 2", "Müll 10") < 0);
+
+		var names = new ArrayList<>(List.of(
+				"Zink", "Äpfel", "Apfel", "Bär", "Bar", "Bus",
+				"Über", "Uhr", "Ölpreis", "Olive"));
+		names.sort(NaturalSortOrder::compare);
+		assertEquals(List.of(
+				"Apfel", "Äpfel", "Bar", "Bär", "Bus",
+				"Olive", "Ölpreis", "Über", "Uhr", "Zink"), names);
+	}
+
+	/// When two strings are equal by their base letters, the character codes
+	/// decide, so that the order is still deterministic; case is still ignored.
+	@Test
+	public void testDiacriticsTieBreak() {
+		assertTrue(compare("Bar", "Bär") < 0);
+		assertTrue(compare("Bär", "Bar") > 0);
+		assertTrue(compare("bar", "BÄR") < 0);
+		assertEquals(0, compare("Bär", "BÄR"));
+		assertEquals(0, compare("Über", "üBER"));
+	}
+
+	private void checkContract(List<String> strings) {
 		strings.add(null);
 		int n = strings.size();
 		var sgn = new int[n][n];
